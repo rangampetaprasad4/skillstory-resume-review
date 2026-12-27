@@ -1,0 +1,210 @@
+{
+  "name": "Resume Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "resume-analyzer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6f241ab7-85d3-4420-9061-95f5573b85d9",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1248,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "resume",
+        "options": {}
+      },
+      "id": "ceddc811-bdcb-4e93-b7c1-dbaf77e6db4d",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -896,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "beede461-4ef6-4843-ba0c-fad1b66c9032",
+              "name": "resume text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "f88c53de-0ee2-42fa-88fb-329278da0203",
+              "name": "job dec",
+              "value": "={{ $('Webhook').item.json.body.jobDescription }}",
+              "type": "string"
+            },
+            {
+              "id": "2d7e4016-a802-46f5-8d60-93ed1f7ccc15",
+              "name": "name",
+              "value": "prasad",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1aa36ce8-e93b-451c-804c-41cb387955f7",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -640,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json  }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1fbb9f72-9e2b-4eec-93d7-f6dafab84b16",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst data = items[0].json;\n\n// Find the actual assistant message\nconst message = (data.output || []).find(\n  item => item.type === \"message\"\n);\n\nif (!message) {\n  throw new Error(\"AI message not found\");\n}\n\n// Find the final generated text\nconst textBlock = (message.content || []).find(\n  item => item.type === \"output_text\"\n);\n\nif (!textBlock || !textBlock.text) {\n  throw new Error(\"AI output text is empty\");\n}\n\n// Clean and parse JSON\nconst aiText = textBlock.text.trim()\n  .replace(/^json\\s*/i, \"\")\n  .replace(/\\s*$/, \"\");\n\nlet analysis;\n\ntry {\n  analysis = JSON.parse(aiText);\n} catch (error) {\n  throw new Error(\"AI returned invalid JSON: \" + error.message);\n}\n\n// Return structured analysis\nreturn [\n  {\n    json: {\n      analysis: analysis\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        -240
+      ],
+      "id": "786e2cf5-55a3-4be0-be4d-53f6240175ce",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "openai/gpt-oss-120b",
+          "mode": "list",
+          "cachedResultName": "OPENAI/GPT-OSS-120B"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Analyze the following candidate resume against the provided job description.\n\nCANDIDATE RESUME:\n{{ $json[\"resume text\"] }}\n\nJOB DESCRIPTION:\n{{ $json[\"job dec\"] }}\n\nPerform a detailed comparison.\n\nEvaluate the candidate's skills, experience, qualifications, ATS compatibility and job requirements.\n\nReturn the results using exactly the JSON structure specified in the system prompt.\n\nReturn complete, valid JSON only. Do not invent information.\n\nIMPORTANT OUTPUT RULES:\n\nReturn complete, valid JSON only.\nNever return Markdown or code fences.\n\nKeep explanations concise.\nDo not repeat information.\n\nLimit:\n- Strengths: maximum 5\n- Weaknesses: maximum 5\n- Missing skills: maximum 10\n- Improvement suggestions: maximum 5\n- Important keywords: maximum 10\n\nEnsure every required JSON field is included.\nNever stop before completing the JSON."
+            },
+            {
+              "role": "system",
+              "content": "=You are an expert AI Resume Analyzer and professional recruitment assistant.\n\nYour task is to evaluate resumes against job descriptions.\n\nAnalyze:\n\n- Candidate information\n- Technical and soft skills\n- Work experience\n- Education\n- Resume strengths and weaknesses\n- Job compatibility\n- Missing skills\n- Improvement suggestions\n\nRules:\n\n1. Be accurate and objective.\n2. Never invent candidate qualifications or experience.\n3. Calculate a realistic match score from 0 to 100.\n4. Explain why the candidate matches or does not match.\n5. Return ONLY valid JSON.\n6. Do not use Markdown code fences.\n7. Ensure the JSON is complete and all keys have valid values.\n\nUse this JSON structure:\n\n{\n\"candidate\": {\n\"name\": \"\",\n\"qualification\": \"\",\n\"experience_level\": \"\",\n\"professional_summary\": \"\"\n},\n\"ats_dashboard\": {\n\"overall_score\": 0,\n\"maximum_score\": 100,\n\"compatibility_label\": \"\"\n},\n\"matched_skills\": [],\n\"missing_skills\": [],\n\"strengths\": [],\n\"weaknesses\": [],\n\"improvement_suggestions\": [],\n\"important_keywords\": [],\n\"overall_feedback\": \"\"\n} Return a compact JSON object using exactly the keys above. Keep the professional summary and overall feedback under 35 words each. Limit each list to 5 entries and each entry to 15 words. Use short strings for list entries. Finish the entire JSON object before stopping."
+            }
+          ]
+        },
+        "simplify": false,
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 16000,
+          "store": false
+        }
+      },
+      "id": "891710ee-f976-46a7-b439-aceaf0a02662",
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        -368,
+        -240
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
